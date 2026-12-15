@@ -1,0 +1,343 @@
+{
+  "info": {
+    "name": "Payment Reconciler",
+    "description": "Every REST and GraphQL call, with tests. Start from a fresh database and run `flask seed-demo` first, then run the collection top to bottom. Set jobToken to the server's JOB_TOKEN.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 200', () => pm.response.to.have.status(200));",
+              "pm.test('database ok', () => pm.expect(pm.response.json().database).to.eql('ok'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "health"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Import 14 Dec file (GraphQL)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('no GraphQL errors', () => pm.expect(pm.response.json().errors).to.be.undefined);",
+              "const batch = pm.response.json().data.importSettlement.batch;",
+              "pm.collectionVariables.set('batchId', batch.id);",
+              "pm.test('10 matched, 4 discrepancies', () => pm.expect([batch.matchedCount, batch.discrepancyCount]).to.eql([10, 4]));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "graphql",
+          "graphql": {
+            "query": "mutation Import($fileName: String!, $content: String!) {\n  importSettlement(fileName: $fileName, content: $content) {\n    alreadyImported\n    batch { id matchedCount discrepancyCount openCount }\n  }\n}",
+            "variables": "{\n  \"fileName\": \"settlement-NORTHBANK-2026-12-14.txt\",\n  \"content\": \"HDR|ACQ=NORTHBANK|DATE=2026-12-14|BATCH=000123\\nTXN|REF=TX-20261214-0001|PAN=512345******4821|AMT=18.500|CUR=JOD|AUTH=A7K2Q9\\nTXN|REF=TX-20261214-0002|PAN=411111******1111|AMT=42.90|CUR=EUR|AUTH=B3M8R1\\nTXN|REF=TX-20261214-0003|PAN=522233******0005|AMT=7.250|CUR=JOD|AUTH=C9X4T6\\nTXN|REF=TX-20261214-0004|PAN=401288******7788|AMT=310.00|CUR=USD|AUTH=D2H7L3\\nTXN|REF=TX-20261214-0005|PAN=530000******4242|AMT=152.50|CUR=EUR|AUTH=E5N1P8\\nTXN|REF=TX-20261214-0006|PAN=455555******9031|AMT=3.750|CUR=JOD|AUTH=F8J6W2\\nTXN|REF=TX-20261214-0007|PAN=516789******3141|AMT=12.00|CUR=EUR|AUTH=G1V9Z5\\nTXN|REF=TX-20261214-0009|PAN=543210******6060|AMT=899.99|CUR=USD|AUTH=J6B2U4\\nTXN|REF=TX-20261214-0010|PAN=424242******2718|AMT=145.000|CUR=JOD|AUTH=K9F5S1\\nTXN|REF=TX-20261214-0010|PAN=424242******2718|AMT=145.000|CUR=JOD|AUTH=K9F5S1\\nTXN|REF=TX-20261214-0011|PAN=535353******1618|AMT=4.500|CUR=JOD|AUTH=L3D8E6\\nTXN|REF=TX-20261214-0012|PAN=476173******8080|AMT=35.00|CUR=EUR|AUTH=M7G4A2\\nTXN|REF=TX-20261214-0099|PAN=445566******3030|AMT=60.00|CUR=EUR|AUTH=Z9Y8X7\\nTRL|COUNT=13|TOTALS=EUR:302.40;JOD:324.000;USD:1209.99\\n\"\n}"
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/graphql",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "graphql"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Upload 15 Dec file (REST)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201 imported or 200 already imported', () => pm.expect([200, 201]).to.include(pm.response.code));",
+              "pm.test('all matched', () => pm.expect(pm.response.json().batch.matchedCount).to.eql(5));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": "samples/settlement-NORTHBANK-2026-12-15.txt"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/settlements",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "settlements"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Refused: unmasked card number (REST)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('422', () => pm.response.to.have.status(422));",
+              "pm.test('names line 2', () => pm.expect(pm.response.json().line).to.eql(2));",
+              "pm.test('does not echo the number', () => pm.expect(pm.response.text()).to.not.include('4111111111111111'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": "samples/invalid/unmasked-card-number.txt"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/settlements",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "settlements"
+          ]
+        }
+      }
+    },
+    {
+      "name": "List batches (GraphQL)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('no GraphQL errors', () => pm.expect(pm.response.json().errors).to.be.undefined);",
+              "pm.test('at least two batches', () => pm.expect(pm.response.json().data.batches.length).to.be.at.least(2));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "graphql",
+          "graphql": {
+            "query": "query {\n  batches { id acquirer businessDate matchedCount discrepancyCount openCount }\n}",
+            "variables": "{}"
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/graphql",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "graphql"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Open discrepancies (GraphQL)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('no GraphQL errors', () => pm.expect(pm.response.json().errors).to.be.undefined);",
+              "const open = pm.response.json().data.discrepancies;",
+              "pm.test('has open items', () => pm.expect(open.length).to.be.above(0));",
+              "if (open.length) pm.collectionVariables.set('discrepancyId', open[0].id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "graphql",
+          "graphql": {
+            "query": "query Open($batchId: Int!) {\n  discrepancies(batchId: $batchId, openOnly: true) {\n    id kind reference expectedAmount settledAmount note\n  }\n}",
+            "variables": "{\n  \"batchId\": {{batchId}}\n}"
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/graphql",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "graphql"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Resolve the first open discrepancy (GraphQL)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('no GraphQL errors', () => pm.expect(pm.response.json().errors).to.be.undefined);",
+              "pm.test('resolved', () => pm.expect(pm.response.json().data.resolveDiscrepancy.resolved).to.eql(true));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "graphql",
+          "graphql": {
+            "query": "mutation Resolve($id: Int!, $note: String!) {\n  resolveDiscrepancy(id: $id, note: $note) { id resolved resolutionNote }\n}",
+            "variables": "{\n  \"id\": {{discrepancyId}},\n  \"note\": \"Checked with the bank, see ticket 4821\"\n}"
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/graphql",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "graphql"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Export discrepancies (CSV)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 200', () => pm.response.to.have.status(200));",
+              "pm.test('csv', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('text/csv'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/batches/{{batchId}}/discrepancies.csv",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "batches",
+            "{{batchId}}",
+            "discrepancies.csv"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Nightly job: import inbox (needs JOB_TOKEN)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 with a report', () => pm.expect(pm.response.json().files).to.be.an('array'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jobToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/jobs/import-inbox",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "jobs",
+            "import-inbox"
+          ]
+        }
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8000"
+    },
+    {
+      "key": "batchId",
+      "value": "1"
+    },
+    {
+      "key": "discrepancyId",
+      "value": "1"
+    },
+    {
+      "key": "jobToken",
+      "value": ""
+    }
+  ]
+}

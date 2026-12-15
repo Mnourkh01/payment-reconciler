@@ -1,0 +1,22 @@
+# Kestra flow: every night at 02:30, ask the reconciler to import whatever the bank dropped in the inbox.
+# Secrets: RECONCILER_URL (for example http://reconciler:8000) and RECONCILER_JOB_TOKEN (same value as JOB_TOKEN).
+id: nightly_reconcile
+namespace: payments.reconciliation
+description: Import the acquiring bank's settlement files and reconcile them against our records.
+
+tasks:
+  - id: import_inbox
+    type: io.kestra.plugin.core.http.Request
+    uri: "{{ secret('RECONCILER_URL') }}/api/jobs/import-inbox"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ secret('RECONCILER_JOB_TOKEN') }}"
+
+  - id: report
+    type: io.kestra.plugin.core.log.Log
+    message: "Settlement import finished: {{ outputs.import_inbox.body }}"
+
+triggers:
+  - id: nightly
+    type: io.kestra.plugin.core.trigger.Schedule
+    cron: "30 2 * * *"
