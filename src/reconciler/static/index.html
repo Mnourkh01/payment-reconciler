@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Payment Reconciler</title>
+  <meta name="description" content="Checks an acquiring bank's daily settlement file against the payments we recorded and lists every discrepancy.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23173f6e'/%3E%3Cpath d='M9 17l5 5 9-11' stroke='%23fff' stroke-width='3.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/app.css">
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"></span>
+      <div>
+        <h1>Payment Reconciler</h1>
+        <p>Bank settlement files checked against our records</p>
+      </div>
+    </div>
+    <div class="import">
+      <input id="file-input" class="visually-hidden" type="file" accept=".txt,text/plain">
+      <label class="button primary" for="file-input">Import settlement file</label>
+    </div>
+  </header>
+
+  <div id="status" class="status" role="status" aria-live="polite" hidden></div>
+
+  <main class="layout">
+    <nav class="batches" aria-labelledby="batches-title">
+      <h2 id="batches-title">Settlement files</h2>
+      <ul id="batch-list" class="batch-list" aria-busy="true">
+        <li class="muted">Loading settlement files...</li>
+      </ul>
+    </nav>
+    <section id="detail" class="detail" aria-labelledby="detail-title">
+      <h2 id="detail-title" class="visually-hidden">Batch detail</h2>
+    </section>
+  </main>
+</body>
+</html>
