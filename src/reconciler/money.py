@@ -30,12 +30,12 @@ def to_minor(amount: str, currency: str) -> int:
     try:
         value = Decimal(amount)
     except InvalidOperation as exc:
-        raise MoneyError(f"invalid amount {amount!r}") from exc
+        raise MoneyError("the amount is not a valid number") from exc
     if not value.is_finite() or value < 0:
-        raise MoneyError(f"invalid amount {amount!r}")
+        raise MoneyError("the amount is not a valid number")
     minor = value.scaleb(exponent)
     if minor != minor.to_integral_value():
-        raise MoneyError(f"{amount} has more decimals than {currency} allows ({exponent})")
+        raise MoneyError(f"the amount has more decimals than {currency} allows ({exponent})")
     return int(minor)
 
 

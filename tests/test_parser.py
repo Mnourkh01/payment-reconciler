@@ -100,5 +100,5 @@ def test_refuses_an_unmasked_card_number_and_never_echoes_it():
 @pytest.mark.parametrize("hidden", ["4111-1111-1111-1111", "4111 1111 1111 1111"])
 def test_refuses_a_card_number_split_by_dashes_or_spaces(hidden):
     text = settlement([record("TX-0001", "10.00")]).replace("AUTH=A1B2C3", f"AUTH=A1B2C3|{hidden}")
-    with pytest.raises(SettlementFileError, match="unmasked card number"):
+    with pytest.raises(SettlementFileError, match="line 2: is not a valid TXN record"):
         parse_settlement(text)

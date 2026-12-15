@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from .engine import LedgerEntry, reconcile
 from .models import Discrepancy, SettlementBatch, Transaction, utcnow
-from .parser import SettlementFileError, parse_settlement
+from .parser import MAX_ID_DIGITS, SettlementFileError, parse_settlement, too_many_digits
 
 
 class DomainError(Exception):
@@ -49,6 +49,8 @@ def import_settlement(session: Session, file_name: str, content: bytes, max_byte
     if len(content) > max_bytes:
         raise FileTooLarge(f"the file is larger than {max_bytes:,} bytes")
     file_name = Path(file_name or "upload.txt").name[:200]
+    if too_many_digits(file_name):
+        raise InvalidFile(f"the file name has more than {MAX_ID_DIGITS} digits, rename the file")
     digest = hashlib.sha256(content).hexdigest()
 
     # The same file twice (a retry, a double click, a re-run of the nightly job) is not an error.

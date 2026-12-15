@@ -18,24 +18,29 @@ from datetime import date
 
 from .money import MoneyError, to_minor
 
-AMOUNT = r"\d{1,12}(?:\.\d{1,3})?"
+AMOUNT = r"\d{1,9}(?:\.\d{1,3})?"
+TOTAL = r"\d{1,12}(?:\.\d{1,3})?"
 HEADER_RE = re.compile(
-    r"^HDR\|ACQ=(?P<acquirer>[A-Z0-9]{2,20})\|DATE=(?P<date>\d{4}-\d{2}-\d{2})\|BATCH=(?P<batch>\d{6})$"
+    r"^HDR\|ACQ=(?P<acquirer>[A-Z0-9]{2,20})\|DATE=(?P<date>\d{4}-\d{2}-\d{2})\|BATCH=(?P<batch>\d{6})$", re.ASCII
 )
 RECORD_RE = re.compile(
     r"^TXN\|REF=(?P<reference>[A-Z0-9-]{6,40})"
     r"\|PAN=(?P<pan>\d{6}\*{3,9}\d{4})"
     rf"\|AMT=(?P<amount>{AMOUNT})"
     r"\|CUR=(?P<currency>[A-Z]{3})"
-    r"\|AUTH=(?P<auth_code>[A-Z0-9]{6})$"
+    r"\|AUTH=(?P<auth_code>[A-Z0-9]{6})$",
+    re.ASCII,
 )
 TRAILER_RE = re.compile(
-    rf"^TRL\|COUNT=(?P<count>\d{{1,7}})\|TOTALS=(?P<totals>[A-Z]{{3}}:{AMOUNT}(?:;[A-Z]{{3}}:{AMOUNT})*)?$"
+    rf"^TRL\|COUNT=(?P<count>\d{{1,7}})\|TOTALS=(?P<totals>[A-Z]{{3}}:{TOTAL}(?:;[A-Z]{{3}}:{TOTAL})*)?$", re.ASCII
 )
-# A full card number (PAN): 13 to 19 digits in a row, or written in the usual groups with dashes or spaces
-# (4-4-4-4 and the like, or 4-6-5). Card data must arrive masked, so such a file is refused outright and the
-# number is never stored or echoed back. Long references such as TX-20261214-00001 are not card shaped.
-FULL_PAN_RE = re.compile(r"(?<!\d)(?:\d{13,19}|\d{4}(?:[ -]\d{4}){2}[ -]\d{1,7}|\d{4}[ -]\d{6}[ -]\d{5})(?!\d)")
+# Card data must arrive masked, and two structural rules keep a full card number (13 to 19 digits) out:
+# 13 or more digits in a row anywhere refuse the whole file with a clear message, and no single field is
+# wide enough to hold one (a reference or acquirer has at most 12 digits, an amount at most 9 before the
+# point), so a number split by dashes, spaces or letters makes its record invalid. Either way the file is
+# refused, and error messages never repeat a value from the file.
+LONG_DIGIT_RUN_RE = re.compile(r"\d{13,}")
+MAX_ID_DIGITS = 12
 
 
 class SettlementFileError(ValueError):
@@ -75,13 +80,15 @@ def parse_settlement(text: str) -> SettlementFile:
         raise SettlementFileError("the file is empty")
 
     for number, line in lines:
-        if FULL_PAN_RE.search(line):
+        if LONG_DIGIT_RUN_RE.search(line):
             raise SettlementFileError("contains an unmasked card number, the whole file was refused", number)
 
     header_line, header = lines[0]
     match = HEADER_RE.match(header)
     if not match:
         raise SettlementFileError("the first record must be a valid HDR header", header_line)
+    if too_many_digits(match["acquirer"]):
+        raise SettlementFileError(f"the acquirer has more than {MAX_ID_DIGITS} digits", header_line)
     try:
         business_date = date.fromisoformat(match["date"])
     except ValueError as exc:
@@ -97,6 +104,8 @@ def parse_settlement(text: str) -> SettlementFile:
         record = RECORD_RE.match(line)
         if not record:
             raise SettlementFileError("is not a valid TXN record", number)
+        if too_many_digits(record["reference"]):
+            raise SettlementFileError(f"the reference has more than {MAX_ID_DIGITS} digits", number)
         try:
             amount_minor = to_minor(record["amount"], record["currency"])
         except MoneyError as exc:
@@ -129,6 +138,10 @@ def parse_settlement(text: str) -> SettlementFile:
         batch_number=match["batch"],
         records=records,
     )
+
+
+def too_many_digits(value: str) -> bool:
+    return sum(char.isdigit() for char in value) > MAX_ID_DIGITS
 
 
 def _declared_totals(totals: str | None, line: int) -> dict[str, int]:

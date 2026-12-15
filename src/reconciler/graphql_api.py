@@ -149,7 +149,9 @@ class Mutation:
 def _classify(error: GraphQLError) -> str:
     """business: our own refusal, safe message. client: a bad query or variable. crash: a bug or an outage."""
     original = error.original_error
-    if original is None or isinstance(original, GraphQLError):
+    # graphql-core wraps bad variables and arguments in a GraphQLError that points at the query (nodes set);
+    # one without nodes, raised while building the answer (an Int out of range, say), is a bug.
+    if original is None or (isinstance(original, GraphQLError) and (error.path is None or original.nodes)):
         return "client"
     if isinstance(original, services.DomainError):
         return "business"

@@ -11,6 +11,7 @@ from . import services
 from .db import create_tables, get_session
 from .models import Transaction
 from .money import to_minor
+from .parser import MAX_ID_DIGITS, too_many_digits
 
 
 def register_cli(app: Flask) -> None:
@@ -28,7 +29,9 @@ def register_cli(app: Flask) -> None:
         known = set(session.scalars(select(Transaction.reference)))
         added = 0
         with csv_path.open(newline="", encoding="utf-8") as handle:
-            for row in csv.DictReader(handle):
+            for line, row in enumerate(csv.DictReader(handle), start=2):
+                if too_many_digits(row["reference"]):
+                    raise click.ClickException(f"line {line}: the reference has more than {MAX_ID_DIGITS} digits")
                 if row["reference"] in known:
                     continue
                 session.add(

@@ -36,8 +36,8 @@ Problems: slow, easy to miss a row, no audit trail of what was decided, and card
 | ID | Rule |
 |---|---|
 | BR1 | A file has one `HDR` header, zero or more `TXN` records and one `TRL` trailer. The trailer's record count and its amount total for each currency must equal the records. |
-| BR2 | Card numbers must arrive masked (first 6 and last 4 digits). Any run of 13 to 19 digits, or a card number written in groups with dashes or spaces (such as 4111-1111-1111-1111), rejects the whole file, and the number is never stored or repeated in an error. |
-| BR3 | Amounts are stored as integers in minor units. A record with more decimals than its currency allows (JOD 3, EUR 2, JPY 0) is invalid. |
+| BR2 | Card numbers must arrive masked (first 6 and last 4 digits). Any run of 13 or more digits rejects the whole file, and no single field is wide enough to hold a card number: a reference, acquirer or file name has at most 12 digits (our own references follow the same limit, so the `TX-YYYYMMDD-NNNN` format allows 9,999 payments a day), so 4111-1111-1111-1111 in any field makes the record invalid. Error messages never repeat a value from the file. Either way the whole file is rejected, and the number is never stored or repeated in an error. |
+| BR3 | Amounts are stored as integers in minor units. A record with more decimals than its currency allows (JOD 3, EUR 2, JPY 0), or more than 9 digits before the point, is invalid. |
 | BR4 | One settlement file per acquirer per business day. Importing the same file again does nothing and reports "already imported". A different file for the same acquirer and day is refused. |
 | BR5 | Records match our payments by reference, then amount and currency must be equal. |
 | BR6 | Discrepancy kinds: **Amount mismatch** (amount or currency differs), **Not paid by bank** (captured by us, missing from the file), **Not in our records** (in the file, unknown to us), **Paid twice** (the same reference appears again in the file). |

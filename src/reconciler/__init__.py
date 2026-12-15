@@ -4,6 +4,7 @@ import os
 
 from flask import Flask, jsonify, request, send_from_directory
 from strawberry.flask.views import GraphQLView
+from strawberry.flask.views import HTTPException as GraphQLHTTPError
 from werkzeug.exceptions import HTTPException
 
 from .cli import register_cli
@@ -18,6 +19,16 @@ SECURITY_HEADERS = {
     "Referrer-Policy": "no-referrer",
 }
 CSP = "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+
+
+class JSONGraphQLView(GraphQLView):
+    """Strawberry answers request-level errors (bad JSON, no query) in plain text; this keeps them JSON."""
+
+    def dispatch_request(self):
+        try:
+            return self.run(request=request)
+        except GraphQLHTTPError as exc:
+            return jsonify({"error": exc.reason}), exc.status_code
 
 
 def create_app(overrides: dict | None = None) -> Flask:
@@ -39,7 +50,7 @@ def create_app(overrides: dict | None = None) -> Flask:
     app.register_error_handler(HTTPException, http_error)
     app.add_url_rule(
         "/graphql",
-        view_func=GraphQLView.as_view(
+        view_func=JSONGraphQLView.as_view(
             "graphql", schema=schema, graphql_ide="graphiql" if app.config["GRAPHQL_IDE"] else None
         ),
     )

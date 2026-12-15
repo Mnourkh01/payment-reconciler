@@ -33,7 +33,13 @@ def batch_json(batch: SettlementBatch) -> dict:
 
 
 def http_error(exc: HTTPException):
-    return jsonify({"error": exc.description}), exc.code
+    message = "Unexpected error." if exc.code == 500 else exc.description
+    response = jsonify({"error": message})
+    response.status_code = exc.code
+    for name, value in exc.get_headers():
+        if name.lower() != "content-type":
+            response.headers.add(name, value)  # keeps Allow on a 405, for example
+    return response
 
 
 @bp.errorhandler(services.DomainError)
