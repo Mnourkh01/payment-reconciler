@@ -1,0 +1,14 @@
+.venv
+.git
+.github
+**/__pycache__
+.pytest_cache
+.ruff_cache
+*.db
+inbox
+tests
+docs
+postman
+orchestration
+*.egg-info
+**/*.egg-info
