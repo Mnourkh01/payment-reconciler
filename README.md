@@ -94,13 +94,13 @@ Errors are JSON everywhere: `{"error": "...", "line": 3}` for a bad file, and `{
 
 ## Quality
 
-- **59 automated tests** (pytest): parser, money and matching rules as fast unit tests, and the API end to end through the Flask test client. CI runs them against **PostgreSQL 17**.
+- **71 automated tests** (pytest): parser, money and matching rules as fast unit tests, and the API end to end through the Flask test client. CI runs them against **PostgreSQL 17**.
 - **CI on every push**: `ruff` lint and format, the tests, then a Docker smoke test that starts the real stack, imports the sample file, checks the counts, and checks that a file with a card number is refused.
 - **[Test scenarios](docs/test-scenarios.md)** for manual pre-UAT runs, each linked to the automated test that covers it.
 
 ## Security
 
-- Card numbers must arrive masked. A file with a full number (even split by dashes or spaces) is refused whole, and the number is never stored, logged or repeated in an error. A test checks the log.
+- Card numbers must arrive masked. A file with a full number (in a row, or in the usual groups with dashes or spaces) is refused whole, and the number is never stored, logged or repeated in an error. Tests check the log for every way a file can be sent.
 - Error messages name the line, never its content.
 - Unexpected server errors reach the client as "Unexpected error." only, in GraphQL and REST. Query mistakes keep their real message.
 - SHA-256 of the file is the idempotency key, backed by unique constraints, so retries and races cannot double count.
@@ -123,7 +123,7 @@ src/reconciler/
   rest_api.py      health, upload, CSV export, nightly job
   cli.py           init-db, seed-demo, import-folder
   static/          dashboard
-tests/             59 tests
+tests/             71 tests
 docs/              process definition, design notes, test scenarios
 samples/           demo payments and settlement files, including invalid ones
 ```

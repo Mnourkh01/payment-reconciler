@@ -146,20 +146,32 @@ class Mutation:
         return DiscrepancyNode.from_row(services.resolve_discrepancy(get_session(), id, note))
 
 
+def _classify(error: GraphQLError) -> str:
+    """business: our own refusal, safe message. client: a bad query or variable. crash: a bug or an outage."""
+    original = error.original_error
+    if original is None or isinstance(original, GraphQLError):
+        return "client"
+    if isinstance(original, services.DomainError):
+        return "business"
+    return "crash"
+
+
 def _is_unexpected(error: GraphQLError) -> bool:
-    # Query mistakes (no original error) and business errors keep their message; crashes are masked.
-    return error.original_error is not None and not isinstance(error.original_error, services.DomainError)
+    return _classify(error) == "crash"
 
 
 class ReconcilerSchema(strawberry.Schema):
     def process_errors(self, errors: list[GraphQLError], execution_context: ExecutionContext | None = None) -> None:
-        # The default logger prints the query text, and a refused file sent inline may hold a card number.
-        # Log the message only; crashes keep their stack trace, never the request.
+        # The default logger prints the query and the error text, and GraphQL errors repeat the values that were
+        # sent, which for a refused file can be a card number. Only our own messages are logged as text.
         for error in errors:
-            if error.original_error is None or isinstance(error.original_error, services.DomainError):
+            kind = _classify(error)
+            if kind == "business":
                 logger.info("GraphQL request refused: %s", error.message)
+            elif kind == "client":
+                logger.info("GraphQL request invalid at path %s", error.path)
             else:
-                logger.error("GraphQL resolver failed", exc_info=error.original_error)
+                logger.error("GraphQL resolver failed at path %s", error.path, exc_info=error.original_error)
 
 
 schema = ReconcilerSchema(

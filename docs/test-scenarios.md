@@ -14,11 +14,12 @@ Run against the Docker stack with the demo data: `docker compose up --build`, th
 | TS-08 | Too many decimals | Record with `AMT=10.5` and `CUR=JPY` | Refused with the line number | `test_rejects_more_decimals_than_the_currency_has` |
 | TS-09 | File too large | Upload more than `MAX_FILE_BYTES` | `413`, nothing stored | `test_rest_upload_errors_are_json_with_status_codes` |
 | TS-10 | Resolve a discrepancy | Click Resolve, write a note, Save | Row shows Resolved with the note; open count drops by one | `test_resolving_a_discrepancy` |
-| TS-11 | Resolve twice or without a note | Resolve the same item again, or save a blank note | Clear error, nothing changes | `test_resolve_needs_a_real_note_and_a_real_id` |
+| TS-11 | Resolve twice or without a note | Resolve the same item again, or save a blank note | Clear error, nothing changes | `test_resolving_a_discrepancy` (second resolve), `test_resolve_needs_a_real_note_and_a_real_id` |
 | TS-12 | CSV export is spreadsheet safe | Resolve with a note starting with `=`, export CSV | The cell starts with `'`, so the spreadsheet shows text | `test_csv_export_defuses_spreadsheet_formulas` |
 | TS-13 | Nightly job | Put files in `inbox/`, call the job with the token, then call it again | First run imports, second run reports "already imported"; bad files are listed as rejected | `test_job_imports_the_inbox_and_is_safe_to_rerun` |
 | TS-14 | Job security | Call the job with no token or a wrong token | `401`; with `JOB_TOKEN` unset the endpoint answers `404` | `test_job_endpoint_needs_the_token`, `test_job_endpoint_is_off_without_a_token` |
 | TS-15 | Internal errors stay internal | Force an unexpected server error | The client sees "Unexpected error.", details stay in the log | `test_unexpected_errors_are_masked` |
 | TS-16 | Different currency | We recorded 10.000 JOD, the bank settled 10.00 USD | Amount mismatch showing "10.000 JOD" and "10.00 USD", also in the CSV | `test_currency_mismatch_shows_each_side_in_its_own_currency` |
-| TS-17 | Forged upload from another website | POST from another site while the analyst is signed in | `403`, nothing stored | `test_cross_site_posts_are_refused` |
-| TS-18 | Card number never logged | Import a file with a full card number | Refused; the number is not in the server log or the answer | `test_a_refused_card_number_never_reaches_the_log` |
+| TS-17 | Forged upload from another website | POST from another site while the analyst is signed in | `403`, nothing stored | `test_cross_site_posts_are_refused`, `test_posts_from_other_sites_are_refused` |
+| TS-18 | Card number never logged | Import a file with a full card number | Refused; the number is not in the server log or the answer | `test_a_refused_card_number_never_reaches_the_log`, `test_a_card_number_never_reaches_the_log_however_it_is_sent` |
+| TS-19 | Long bank reference | A reference such as `TX-20261214-00001` | Imports normally; only card-shaped numbers are refused | `test_a_long_dashed_reference_is_not_mistaken_for_a_card_number` |

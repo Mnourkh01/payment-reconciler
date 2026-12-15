@@ -4,11 +4,13 @@ import os
 
 from flask import Flask, jsonify, request, send_from_directory
 from strawberry.flask.views import GraphQLView
+from werkzeug.exceptions import HTTPException
 
 from .cli import register_cli
 from .db import init_db
 from .graphql_api import schema
 from .rest_api import bp as rest_bp
+from .rest_api import http_error
 
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
@@ -34,6 +36,7 @@ def create_app(overrides: dict | None = None) -> Flask:
     init_db(app)
     register_cli(app)
     app.register_blueprint(rest_bp)
+    app.register_error_handler(HTTPException, http_error)
     app.add_url_rule(
         "/graphql",
         view_func=GraphQLView.as_view(

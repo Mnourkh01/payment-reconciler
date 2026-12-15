@@ -32,9 +32,10 @@ RECORD_RE = re.compile(
 TRAILER_RE = re.compile(
     rf"^TRL\|COUNT=(?P<count>\d{{1,7}})\|TOTALS=(?P<totals>[A-Z]{{3}}:{AMOUNT}(?:;[A-Z]{{3}}:{AMOUNT})*)?$"
 )
-# Any run of 13 to 19 digits, even split by dashes or spaces, looks like a full card number (PAN).
-# Card data must arrive masked, so such a file is refused outright and never stored or echoed back.
-FULL_PAN_RE = re.compile(r"(?<!\d)\d{13,19}(?!\d)")
+# A full card number (PAN): 13 to 19 digits in a row, or written in the usual groups with dashes or spaces
+# (4-4-4-4 and the like, or 4-6-5). Card data must arrive masked, so such a file is refused outright and the
+# number is never stored or echoed back. Long references such as TX-20261214-00001 are not card shaped.
+FULL_PAN_RE = re.compile(r"(?<!\d)(?:\d{13,19}|\d{4}(?:[ -]\d{4}){2}[ -]\d{1,7}|\d{4}[ -]\d{6}[ -]\d{5})(?!\d)")
 
 
 class SettlementFileError(ValueError):
@@ -74,7 +75,7 @@ def parse_settlement(text: str) -> SettlementFile:
         raise SettlementFileError("the file is empty")
 
     for number, line in lines:
-        if FULL_PAN_RE.search(line.replace("-", "").replace(" ", "")):
+        if FULL_PAN_RE.search(line):
             raise SettlementFileError("contains an unmasked card number, the whole file was refused", number)
 
     header_line, header = lines[0]

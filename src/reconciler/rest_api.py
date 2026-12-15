@@ -32,6 +32,10 @@ def batch_json(batch: SettlementBatch) -> dict:
     }
 
 
+def http_error(exc: HTTPException):
+    return jsonify({"error": exc.description}), exc.code
+
+
 @bp.errorhandler(services.DomainError)
 def domain_error(exc: services.DomainError):
     body = {"error": str(exc)}
@@ -43,7 +47,7 @@ def domain_error(exc: services.DomainError):
 @bp.errorhandler(Exception)
 def unexpected_error(exc: Exception):
     if isinstance(exc, HTTPException):
-        return exc
+        return http_error(exc)
     current_app.logger.exception("request failed")
     return jsonify({"error": "Unexpected error."}), 500
 

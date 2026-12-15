@@ -139,11 +139,11 @@ def resolve_discrepancy(session: Session, discrepancy_id: int, note: str) -> Dis
 def import_folder(session: Session, folder: Path, max_bytes: int) -> list[dict]:
     """Import every .txt file in a folder. Safe to run again and again: known files are skipped."""
     report = []
-    for path in sorted(folder.glob("*.txt")):
+    for path in sorted(p for p in folder.glob("*.txt") if p.is_file()):
         try:
-            if path.stat().st_size > max_bytes:
-                raise FileTooLarge(f"the file is larger than {max_bytes:,} bytes")
-            outcome = import_settlement(session, path.name, path.read_bytes(), max_bytes)
+            with path.open("rb") as handle:
+                content = handle.read(max_bytes + 1)  # never read more than the limit allows
+            outcome = import_settlement(session, path.name, content, max_bytes)
             status = "already imported" if outcome.already_imported else "imported"
             report.append({"file": path.name, "status": status, "batchId": outcome.batch.id})
         except DomainError as exc:
@@ -152,5 +152,11 @@ def import_folder(session: Session, folder: Path, max_bytes: int) -> list[dict]:
         except OSError as exc:
             # One unreadable file must not stop the rest of the night's files.
             session.rollback()
-            report.append({"file": path.name, "status": "rejected", "reason": f"cannot read the file ({exc.strerror})"})
+            report.append(
+                {
+                    "file": path.name,
+                    "status": "rejected",
+                    "reason": f"cannot read the file ({exc.strerror or type(exc).__name__})",
+                }
+            )
     return report
